@@ -9,10 +9,6 @@
 
 extern bool debugMode;
 
-#define DEBUG_PRINT(x) if (debugMode) Serial.print(x) 
-#define DEBUG_PRINTLN(x) if (debugMode) Serial.println(x)
-#define DEBUG_PRINTF(...) if (debugMode) Serial.printf(__VA_ARGS__)
-
 #define TANK_RINGBUF_SIZE 30
 
 extern String SensorStatus;

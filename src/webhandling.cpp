@@ -5,7 +5,7 @@
 #include "common.h"
 #include "webhandling.h"
 #include "favicon.h"
-#include "neotimer.h"
+#include <neotimer.h>
 
 #include <DNSServer.h>
 #include <IotWebConfAsyncUpdateServer.h>
@@ -13,9 +13,6 @@
 #include <Preferences.h>
 
 #include <EventLogger.h>
-// WebSerial High Performance Mode - sendet Nachrichten sofort
-#define WSL_HIGH_PERF
-#include <WebSerial.h>
 
 // -- Configuration specific key. The value should be modified if config structure was changed.
 #define CONFIG_VERSION "A7"
@@ -73,13 +70,8 @@ Neotimer APModeTimer = Neotimer();
 bool DampingPaused = false;
 Neotimer DampingPauseTimer = Neotimer(15 * 60 * 1000); // 15 Minuten
 
-// WebSerial state tracking
-static int previousConnectionCount = 0;
-static unsigned long lastConnectionChange = 0;
-static bool waitingToSendHistory = false;
-
 // -- Method declarations.
-void handleWebSerialCommand(uint8_t* data, size_t len);
+void handleWebCommand(const String& command);
 void handleData(AsyncWebServerRequest* request);
 void handlePost(AsyncWebServerRequest* request);
 void handleReboot(AsyncWebServerRequest* request);
@@ -184,8 +176,6 @@ public:
 
 
 void wifiInit() {
-
-
     iotWebConf.setStatusPin(STATUS_PIN, ON_LEVEL);
     iotWebConf.setConfigPin(CONFIG_PIN);
 
@@ -207,7 +197,18 @@ void wifiInit() {
     iotWebConf.setHtmlFormatProvider(customProvider);
 
     iotWebConf.setupUpdateServer(
-        [](const char* updatePath) { AsyncUpdater.setup(&server, updatePath); },
+        [](const char* updatePath) {
+            AsyncUpdater.onBegin([](const String& message) {
+                LOG_INFO("%s", message.c_str());
+                });
+            AsyncUpdater.onEnd([](const String& message) { LOG_OK("%s", message.c_str()); });
+            AsyncUpdater.OnError([](const String& message) {
+                LOG_ERROR("%s", message.c_str());
+                });
+            AsyncUpdater.onProgress([](const String& message) { LOG_INFO("%s", message.c_str()); });
+            AsyncUpdater.onLog([](const String& message) { WEB_LOG_INFO("%s", message.c_str()); });
+            AsyncUpdater.setup(&server, updatePath);
+        },
         [](const char* userName, char* password) { AsyncUpdater.updateCredentials(userName, password); });
 
     iotWebConf.setConfigSavedCallback(&configSaved);
@@ -235,6 +236,16 @@ void wifiInit() {
     server.on("/post", HTTP_ANY, [](AsyncWebServerRequest* request) { handlePost(request); });
     server.on("/reboot", HTTP_GET, [](AsyncWebServerRequest* request) { handleReboot(request); });
     server.on("/toggledamping", HTTP_GET, [](AsyncWebServerRequest* request) { handleToggleDamping(request); });
+
+    // EventLogger Web initialisieren
+    bool webOk_ = eventLogger.beginWeb(&server, "/events");
+    if (!webOk_) {
+        eventLogger.log("EventLogger.beginWeb failed", EventLogger::Status::ERROR, 1);
+    }
+
+    eventLogger.setCommandCallback([](const String& command_) {
+        handleWebCommand(command_);
+        });
     
     server.onNotFound([](AsyncWebServerRequest* request) {
         AsyncWebRequestWrapper asyncWebRequestWrapper(request);
@@ -245,68 +256,21 @@ void wifiInit() {
     if (APModeOfflineTime > 0) {
         APModeTimer.start(APModeOfflineTime * 60 * 1000);
     }
-
-    // WebSerial Initialisierung
-    WebSerial.begin(&server, "/webserial");
-
-    // Handler für eingehende Nachrichten
-    WebSerial.onMessage(handleWebSerialCommand);
-
-    // Callback für Live-Updates registrieren
-    eventLogger.setLiveCallback([](const EventLogger::Event& event_) {
-        WebSerial.println(eventLogger.formatEvent(event_));
-        }
-    );
 }
 
 void wifiLoop() {
     // -- doLoop should be called as frequently as possible.
     iotWebConf.doLoop();
     ArduinoOTA.handle();
-    WebSerial.loop();
-
-    // Connection Count prüfen
-    int currentConnectionCount = WebSerial.getConnectionCount();
-
-    // Verbindungsänderung erkannt
-    if (currentConnectionCount != previousConnectionCount) {
-        if (currentConnectionCount > 0) {
-            // Neue Verbindung
-            waitingToSendHistory = true;
-            lastConnectionChange = millis();
-        }
-        previousConnectionCount = currentConnectionCount;
-    }
-
-    // Nach 500ms Historie senden
-    if (waitingToSendHistory && currentConnectionCount > 0 && (millis() - lastConnectionChange) >= 500) {
-        waitingToSendHistory = false;
-
-        WebSerial.println();
-        WebSerial.println("=== WebSerial ===");
-        WebSerial.println("Type 'help' for available commands");
-        WebSerial.println();
-
-        auto events_ = eventLogger.getEvents();
-        if (!events_.empty()) {
-            WebSerial.println("=== Event History (" + String(events_.size()) + " events) ===");
-            for (const auto& event_ : events_) {
-                WebSerial.println(eventLogger.formatEvent(event_));
-            }
-            WebSerial.println();
-        }
-        WebSerial.println("=== Live Events ===");
-        WebSerial.println();
-    }
 
     if (ParamsSave) {
-        eventLogger.log(F("Parameters are changed,save them"));
+        LOG_INFO("Parameters are changed,save them");
         iotWebConf.saveConfig();
         ParamsSave = false;
     }
 
     if (APModeTimer.done()) {
-        eventLogger.log(F("AP mode offline time reached"));
+        LOG_INFO("AP mode offline time reached");
         iotWebConf.goOffLine();
         APModeTimer.stop();
     }
@@ -314,55 +278,61 @@ void wifiLoop() {
     // Check if damping pause timer is done
     if (DampingPaused && DampingPauseTimer.done()) {
         DampingPaused = false;
-        eventLogger.log(F("Damping pause ended, resuming normal operation"));
+        LOG_INFO("Damping pause ended, resuming normal operation");
     }
 
     if (AsyncUpdater.isFinished()) {
-        eventLogger.log(F("Firmware update finished"));
+        LOG_OK("Firmware update finished");
         ShouldReboot = true;
     }
 }
 
 void wifiConnected() {
     ArduinoOTA.begin();
+
+    WiFi.setSleep(false);
+    LOG_INFO("WiFi modem sleep disabled");    
 }
 
-void handleWebSerialCommand(uint8_t* data, size_t len) {
-    String command_ = "";
-    for (size_t i_ = 0; i_ < len; i_++) {
-        command_ += (char)data[i_];
-    }
-    command_.trim();
+void handleWebCommand(const String& command) {
+    String cmd_ = command;
+    cmd_.trim();
+    cmd_.toLowerCase();
+
     // Kommandos verarbeiten
-    if (command_ == "help") {
-        WebSerial.println("=== Available Commands ===");
-        WebSerial.println("  help     - Show this help");
-        WebSerial.println("  reboot   - Reboot the device");
-        WebSerial.println("  clear    - Clear event buffer");
-        WebSerial.println("  status   - Show system status");
-        WebSerial.println("  history  - Show all buffered events");
-        WebSerial.println("  verbose  - Toggle verbose logging (On/Off)");
+    if (cmd_  == "help") {
+        WEB_LOG_INFO_AT(0, "=== Available Commands ===");
+        WEB_LOG_INFO_AT(1, "help     - Show this help");
+        WEB_LOG_INFO_AT(1, "reboot   - Reboot the device");
+        WEB_LOG_INFO_AT(1, "clear    - Clear event buffer");
+        WEB_LOG_INFO_AT(1, "status   - Show system status");
+        WEB_LOG_INFO_AT(1, "history  - Show all buffered events");
+        WEB_LOG_INFO_AT(1, "verbose  - Toggle verbose logging (On/Off)");
+        return;
     }
-    else if (command_ == "reboot") {
-        WebSerial.println(">>> Rebooting device...");
-        eventLogger.log("Reboot requested via WebSerial");
-        delay(100);
+    
+    if (cmd_ == "reboot") {
+        WEB_LOG_INFO_AT(0, "Reboot requested");
         ShouldReboot = true;
+        return;
     }
-    else if (command_ == "clear") {
+    
+    if (cmd_ == "clear") {
         eventLogger.clear();
-        WebSerial.println(">>> Event buffer cleared");
+        WEB_LOG_INFO_AT(0, "Event buffer cleared");
+        return;
     }
-    else if (command_ == "status") {
-        WebSerial.println("========================================");
-        WebSerial.println("Resistive Fluid Level Sensor Status");
-        WebSerial.println("========================================");
-        WebSerial.printf("Sensor type: Resistive (240-33 Ohm)\n");
-        WebSerial.printf("Sensor status: %s\n", SensorStatus.c_str());
-        WebSerial.printf("Fill level: %.1f%%\n", getAverageFillLevel());
-        WebSerial.printf("Tank capacity: %d liters\n", tank.Capacity());
-        WebSerial.printf("Fluid type: %s\n", tank.TypeName());
-        WebSerial.println("========================================");
+    
+    if (cmd_ == "status") {
+        WEB_LOG_INFO_AT(0, "========================================");
+        WEB_LOG_INFO_AT(0, "Resistive Fluid Level Sensor Status");
+        WEB_LOG_INFO_AT(0, "========================================");
+        WEB_LOG_INFO_AT(1, "Sensor type: Resistive (240-33 Ohm)");
+        WEB_LOG_INFO_AT(1, "Sensor status: %s", SensorStatus.c_str());
+        WEB_LOG_INFO_AT(1, "Fill level: %.1f%%", getAverageFillLevel());
+        WEB_LOG_INFO_AT(1, "Tank capacity: %d liters", tank.Capacity());
+        WEB_LOG_INFO_AT(1, "Fluid type: %s", tank.TypeName());
+        WEB_LOG_INFO_AT(0, "========================================");
 
         unsigned long uptime_ = millis() / 1000;
         unsigned long days_ = uptime_ / 86400;
@@ -370,32 +340,34 @@ void handleWebSerialCommand(uint8_t* data, size_t len) {
         unsigned long minutes_ = (uptime_ % 3600) / 60;
         unsigned long seconds_ = uptime_ % 60;
 
-        WebSerial.printf("Uptime: %lud %02lu:%02lu:%02lu", days_, hours_, minutes_, seconds_);
-        WebSerial.println("Free Heap: " + String(ESP.getFreeHeap()) + " bytes");
-        WebSerial.println("Events in buffer: " + String(eventLogger.count()) + "/" + String(EVENT_BUFFER_SIZE));
+        WEB_LOG_INFO_AT(1, "Uptime: %lud %02lu:%02lu:%02lu", days_, hours_, minutes_, seconds_);
+        WEB_LOG_INFO_AT(1, "Free Heap: %d bytes", ESP.getFreeHeap());
+        WEB_LOG_INFO_AT(1, "Events in buffer: %d/%d", eventLogger.count(), EVENT_BUFFER_SIZE);
+        return;
     }
-    else if (command_ == "history") {
+    
+    if (cmd_ == "history") {
         auto events_ = eventLogger.getEvents();
-        WebSerial.println("=== Event History (" + String(events_.size()) + " events) ===");
+        WEB_LOG_INFO_AT(0, "=== Event History (%d events) ===", events_.size());
         if (events_.empty()) {
-            WebSerial.println("(No events in buffer)");
+            WEB_LOG_INFO_AT(0, F("(No events in buffer)"));
         }
         else {
             for (const auto& event_ : events_) {
-                WebSerial.println(eventLogger.formatEvent(event_));
+                WEB_LOG_INFO_AT(0, "%s", eventLogger.formatEvent(event_).c_str());
             }
         }
+        return;
     }
-    else if (command_ == "verbose") {
+    
+    if (cmd_ == "verbose") {
         debugMode = !debugMode;
-        WebSerial.println(">>> Verbose logging is now " + String(debugMode ? "enabled" : "disabled"));
+        WEB_LOG_INFO_AT(0, ">>> Verbose logging is now %s", debugMode ? "enabled" : "disabled");
+        return;
     }
-    else {
-        WebSerial.println(">>> Unknown command: " + command_);
-        WebSerial.println(">>> Type 'help' for available commands");
-    }
-
-    WebSerial.flush();
+    
+    WEB_LOG_INFO_AT(0, ">>> Unknown command: %s", cmd_.c_str());
+    WEB_LOG_INFO_AT(0, ">>> Type 'help' for available commands");
 }
 
 void handleToggleDamping(AsyncWebServerRequest* request) {
@@ -403,13 +375,13 @@ void handleToggleDamping(AsyncWebServerRequest* request) {
         // Re-enable damping
         DampingPaused = false;
         DampingPauseTimer.stop();
-        eventLogger.log(F("Damping re-enabled by user"));
+        LOG_INFO("Damping re-enabled by user");
     }
     else {
         // Pause damping
         DampingPaused = true;
         DampingPauseTimer.restart();
-        eventLogger.log(F("Damping paused for 15 minutes"));
+        LOG_INFO("Damping paused for 15 minutes");
     }
     request->send(200, "text/plain", "OK");
 }
@@ -444,13 +416,12 @@ void handleData(AsyncWebServerRequest* request) {
 
 void handlePost(AsyncWebServerRequest* request) {
     if (request->hasParam("reset", true)) {
-        eventLogger.log(F("Resetting to defaults..."));
-
         Config.applyDefaultValue();
         tank.applyDefaultValue();
         sensorConfig.applyDefaultValue();
 
         iotWebConf.saveConfig();
+        LOG_OK("Resetet to defaults");
 
         request->send(200, "text/plain", "OK");
     }
@@ -560,8 +531,8 @@ void handleRoot(AsyncWebServerRequest* request) {
     // Footer
     response_->print(fp_.addNewLine(2));
     response_->print(fp_.getHtmlTable());
-    response_->print(fp_.getHtmlTableRowText("Go to <a href='config'>configure page</a> to change configuration."));
-    response_->print(fp_.getHtmlTableRowText("Go to <a href='webserial'>sensor monitoring</a> page."));
+    response_->print(fp_.getHtmlTableRowText("Open <a href='/config'>configuration page</a>."));
+    response_->print(fp_.getHtmlTableRowText("Open <a id='eventsLink' href='/events' target='_blank' rel='noopener'>Live Events</a> for live logs."));
     response_->print(fp_.getHtmlTableRowText(fp_.getHtmlVersion(Version)));
     response_->print(fp_.getHtmlTableEnd());
 
