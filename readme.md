@@ -1,13 +1,16 @@
 # NMEA 2000 Fluidmonitor
 
+<!-- markdownlint-disable MD033 -->
 <table>
   <tr>
     <td><img src="img/IMG_0270.jpeg" width="600" alt="NMEA 2000 Fluidmonitor"></td>
     <td align="right" valign="top" style="padding-left: 200px;"><img src="img/nmea2000-watertank.png" width="96" alt="NMEA 2000 Fluidmonitor icon"></td>
   </tr>
 </table>
+<!-- markdownlint-enable MD033 -->
 
 ## Table of contents
+
 - [NMEA 2000 Fluidmonitor](#nmea-2000-fluidmonitor)
   - [Table of contents](#table-of-contents)
   - [Important Hint](#important-hint)
@@ -31,6 +34,7 @@
     - [Reset](#reset)
 
 ## Important Hint
+
 Although the term NMEA2000 is used here, the software and device are **not certified NMEA2000 products** and have not passed any official approval process. There is a possibility that the software or hardware does not fully comply with the NMEA2000 specification in all details. If you connect this device to your NMEA2000 network, you do so at your own risk.
 
 ## Description
@@ -38,6 +42,7 @@ Although the term NMEA2000 is used here, the software and device are **not certi
 Note: This project also provides one branch each for the VL53L1X sensor variant and the VL53L0X sensor variant.
 
 A resistive sensor-based system to determine the fill level in a tank. This device uses a 240-33 Ohm resistive level sensor where:
+
 - **33 Ohm** = Tank FULL (100%)
 - **240 Ohm** = Tank EMPTY (0%)
 - **Open circuit** (no connection) = Detected as EMPTY
@@ -47,7 +52,7 @@ A measurement is taken every second, and the average value is determined from 60
 
 The system communicates via the NMEA 2000 protocol, sending fluid level values as NMEA 2000 messages over an NMEA bus. Configuration is done through a web interface, and real-time values can be viewed on a website. Additionally, there's a link on the configuration page for convenient firmware updates.
 
-<img src="img/image001.jpg" width=500>
+![NMEA 2000 Diagram](img/image001.jpg)
 
 ## Related Projects
 
@@ -86,9 +91,11 @@ Remark: The sender (240-33 Ohm) must be connected to pins X3-2 and X3-3.
 
 Sensor photos:
 
+<!-- markdownlint-disable MD033 -->
 | Open housing with wiring | Assembled sender |
 | --- | --- |
 | <img src="img/sensor2.png" width="420" alt="Open housing with wiring"> | <img src="img/sensor1.png" width="420" alt="Assembled sender"> |
+<!-- markdownlint-enable MD033 -->
 
 ## NMEA 2000
 
@@ -97,11 +104,12 @@ The following PGN is sent by this sensor:
 - 127505 (Fluid Level)
 
 ## Libraries
+
 - [NMEA2000](https://github.com/ttlappalainen/NMEA2000)
 - [NMEA2000_esp32](https://github.com/ttlappalainen/NMEA2000_esp32)
 - [AsyncTCP (3.2.6) __"__](https://github.com/mathieucarbou/AsyncTCP)
 - [ESPAsyncWebServer (3.3.12) __*__](https://github.com/mathieucarbou/ESPAsyncWebServer)
-- [WebSerial (2.0.7) __*__](https://github.com/ayushsharma82/WebSerial)
+- [EventLogger](https://github.com/minou65/EventLogger)
 - [IotWebConf](https://github.com/minou65/IotWebConf)
 - [IotWebConfAsync (1.0.2) __*__](https://github.com/minou65/IotWebConfAsync)
 - [IotWebRoot](https://github.com/minou65/IotWebRoot)
@@ -110,6 +118,7 @@ __*__ new version and/or new repo
 __"__ AsyncTCP fork with additional features
 
 ## Configuration
+
 After first boot, open `/config` and set the required values.
 
 Fields marked with __*__ are required for first commissioning.
@@ -145,7 +154,7 @@ This section calibrates the resistive sender used for level calculation.
 
 Calibration options:
 1. Removed sender: measure resistance at FULL and EMPTY positions, then enter both values.
-2. Installed sender: use `/webserial` to observe the values for FULL and EMPTY, then enter both values.
+2. Installed sender: observe the values for FULL and EMPTY via the event logger, then enter both values.
 
 | Parameter | Description | Range / Default |
 | --- | --- | --- |
@@ -159,11 +168,13 @@ On first startup, if no WiFi is configured, the device enters AP mode.
 - Default AP password: `123456789`
 
 ### Default IP address
+
 When running in AP mode, open the web interface at `http://192.168.4.1`.
 
 ## Operation
 
 ### Web UI (Home/Monitoring page)
+
 The root page (`/`) provides a live monitoring overview:
 
 | Area | Content |
@@ -172,7 +183,7 @@ The root page (`/`) provides a live monitoring overview:
 | Tank | Tank type, fill bar (%), volume (l), fill value (%), sensor status (`OK`, `Open circuit`, `Short circuit`) |
 | Sensor damping | Current damping state and control button |
 | Network | MAC address and current IP address |
-| Links | `/config` (configuration), `/webserial` (sensor monitoring) |
+| Links | `/config` (configuration) |
 
 #### Sensor damping behavior
 
@@ -184,21 +195,24 @@ The root page (`/`) provides a live monitoring overview:
 | End of pause | Damping is re-enabled automatically after 15 minutes, or immediately via **Enable damping** |
 
 ### Firmware Update
+
 1. Open `/config`.
 2. Select the **Firmware Update** link.
 3. Follow the on-screen update instructions.
 
 ### Blinking codes
+
 The LED blink pattern indicates the current operating mode:
 
 | Blinking Pattern | Meaning |
 | --- | --- |
-| Rapid blinking <br>(mostly on, interrupted by short off periods) | Access Point mode is active. The device creates its own WiFi network for setup. |
+| Rapid blinking (mostly on, interrupted by short off periods) | Access Point mode is active. The device creates its own WiFi network for setup. |
 | Alternating on/off blinking | Trying to connect to the configured WiFi network. |
 | Mostly off with occasional short flash | The device is online. |
 | Mostly off with occasional long flash | The device is in offline mode. |
 
 ### Reset
+
 To recover access (for example after losing credentials), pull `CONFIG_PIN` to GND during startup.
 The device then starts AP mode using the initial password.
 
