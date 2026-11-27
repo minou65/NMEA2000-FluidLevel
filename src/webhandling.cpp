@@ -542,6 +542,7 @@ void handleRoot(AsyncWebServerRequest* request) {
     response_->addHeader("Server", "ESP Async Web Server");
     request->send(response_);
 }
+
 void handleConfigSavedPage(iotwebconf::WebRequestWrapper* webRequestWrapper) {
     webRequestWrapper->sendHeader("Location", "/");
     webRequestWrapper->send(302, "text/plain", "");

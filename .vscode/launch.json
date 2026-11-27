@@ -12,9 +12,9 @@
             "type": "platformio-debug",
             "request": "launch",
             "name": "PIO Debug",
-            "executable": "P:/Andy/Repos-new/NMEAprojekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
+            "executable": "C:/_daten/repos/BootProjekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
             "projectEnvName": "wemos_d1_mini32",
-            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf/bin",
+            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf@14.2.0+20241119/bin",
             "internalConsoleOptions": "openOnSessionStart",
             "preLaunchTask": {
                 "type": "PlatformIO",
@@ -25,18 +25,18 @@
             "type": "platformio-debug",
             "request": "launch",
             "name": "PIO Debug (skip Pre-Debug)",
-            "executable": "P:/Andy/Repos-new/NMEAprojekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
+            "executable": "C:/_daten/repos/BootProjekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
             "projectEnvName": "wemos_d1_mini32",
-            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf/bin",
+            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf@14.2.0+20241119/bin",
             "internalConsoleOptions": "openOnSessionStart"
         },
         {
             "type": "platformio-debug",
             "request": "launch",
             "name": "PIO Debug (without uploading)",
-            "executable": "P:/Andy/Repos-new/NMEAprojekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
+            "executable": "C:/_daten/repos/BootProjekte/NMEA2000-FluidLevel/.pio/build/wemos_d1_mini32/firmware.elf",
             "projectEnvName": "wemos_d1_mini32",
-            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf/bin",
+            "toolchainBinDir": "C:/Users/andy/.platformio/packages/toolchain-xtensa-esp-elf@14.2.0+20241119/bin",
             "internalConsoleOptions": "openOnSessionStart",
             "loadMode": "manual"
         }
