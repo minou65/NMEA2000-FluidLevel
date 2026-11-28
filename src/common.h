@@ -12,10 +12,7 @@ extern bool debugMode;
 #define TANK_RINGBUF_SIZE 30
 
 extern String SensorStatus;
-extern RingBuf<float, TANK_RINGBUF_SIZE> gAverageFillLevel;
-
 extern bool DampingPaused;
-extern class Neotimer DampingPauseTimer;
 
 extern bool ParamsSave;
 extern bool ParamsChanged;

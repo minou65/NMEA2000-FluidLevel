@@ -22,7 +22,7 @@
 
 #include "Config.h"
 #include "common.h"
-#include "webhandling.h"
+#include "handleWeb.h"
 #include <build_version.h>
 
 #include <Arduino.h>
@@ -36,9 +36,6 @@
 #include <time.h>
 #include <sys/time.h>
 #include <driver/twai.h>
-#include <EventLogger.h>
-
-
 
 // ============================================================================
 // GLOBAL VARIABLES
@@ -61,7 +58,6 @@ unsigned long LastTimeUpdate = 0;
 // ============================================================================
 float readResistance();
 float calculateFillLevel(float resistance);
-float getAverageFillLevel();
 void initSensor();
 String getCurrentTime();
 void handleN2kMessages(const tN2kMsg& N2kMsg);
@@ -274,7 +270,7 @@ void setup() {
     initSensor();
     LOG_OK_AT(0, "Sensor initialized");
 
-    wifiInit();
+    setupWeb();
     LOG_OK_AT(0, "WiFi initialized");
 
     LOG_INFO_AT(0, "Setting up NMEA2000...");
@@ -632,7 +628,7 @@ void SendN2kFluidLevel(void) {
 void loop() {
     SendN2kFluidLevel();
     NMEA2000.ParseMessages();
-    wifiLoop();
+    loopWeb();
 
     CheckN2kSourceAddressChange();
 

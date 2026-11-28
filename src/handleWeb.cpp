@@ -3,15 +3,13 @@
 #include <WiFi.h>
 
 #include "common.h"
-#include "webhandling.h"
+#include "handleWeb.h"
 #include "favicon.h"
 #include <neotimer.h>
 
 #include <DNSServer.h>
 #include <IotWebConfAsyncUpdateServer.h>
 #include <IotWebRootTab.h>
-#include <Preferences.h>
-
 #include <EventLogger.h>
 
 // -- Configuration specific key. The value should be modified if config structure was changed.
@@ -29,6 +27,7 @@
 
 // -- Initial name of the Thing. Used e.g. as SSID of the own Access Point.
 const char thingName[] = "NMEA2000-FluidLevel";
+const char wifiInitialApPassword[] = "123456789";
 
 const char html_form_end[] PROGMEM = R"=====(
 </br><form action='/reboot' method='get'><button type='submit'>Reboot</button></form>
@@ -57,10 +56,6 @@ function postReset() {
     });
 }
 </script>
-)=====";
-
-const char html_end_template[] PROGMEM = R"=====(
-</div></body></html>
 )=====";
 
 uint8_t APModeOfflineTime = 0;
@@ -112,8 +107,6 @@ protected:
         return AsyncTabHtmlFormatProvider::getFormEnd() + String(FPSTR(html_form_end));
     }
 };
-CustomHtmlFormatProvider* customHtmlFormatProvider = nullptr;
-
 class MyHtmlRootFormatProvider : public TabHtmlRootFormatProvider {
 public:
     virtual String getScriptInner() {
@@ -175,7 +168,7 @@ public:
 };
 
 
-void wifiInit() {
+void setupWeb() {
     iotWebConf.setStatusPin(STATUS_PIN, ON_LEVEL);
     iotWebConf.setConfigPin(CONFIG_PIN);
 
@@ -258,7 +251,7 @@ void wifiInit() {
     }
 }
 
-void wifiLoop() {
+void loopWeb() {
     // -- doLoop should be called as frequently as possible.
     iotWebConf.doLoop();
     ArduinoOTA.handle();

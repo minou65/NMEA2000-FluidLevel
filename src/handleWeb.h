@@ -1,20 +1,17 @@
-// webhandling.h
+// handleWeb.h
 
-#ifndef _WEBHANDLING_h
-#define _WEBHANDLING_h
+#ifndef HANDLE_WEB_H
+#define HANDLE_WEB_H
 
 #include <Arduino.h>
 #include <IotWebConfAsyncTab.h>
+#include "common.h"
 
-// -- Initial password to connect to the Thing, when it creates an own Access Point.
-const char wifiInitialApPassword[] = "123456789";
-
-extern void wifiInit();
-extern void wifiLoop();
+void setupWeb();
+void loopWeb();
 
 extern bool ShouldReboot;
 
-static WiFiClient wifiClient;
 extern AsyncIotWebConfTab iotWebConf;
 
 class NMEAConfig : public iotwebconf::ParameterGroup {
@@ -32,7 +29,6 @@ public:
     }
 
     uint8_t Instance() { return atoi(InstanceValue); };
-    uint8_t SID() { return atoi(SIDValue); };
     uint8_t Source() { return atoi(SourceValue); };
     void SetSource(uint8_t source_) {
         String s;
@@ -78,11 +74,6 @@ public:
     tN2kFluidType Type() const { return static_cast<tN2kFluidType>(atoi(_fluidTypeValue)); }
     const char* TypeName() const { return FluidNames[Type()]; }
 
-    void resetToDefaults() {
-        _CapacityParam.applyDefaultValue();
-        _FluidTypeParam.applyDefaultValue();
-    }
-
 private:
     char _capacityId[STRING_LEN];
     char _fluidTypeId[STRING_LEN];
@@ -121,11 +112,6 @@ public:
             return 205.0f; // Default fallback
         }
         return value;
-    }
-
-    void resetToDefaults() {
-        _ResistanceFullParam.applyDefaultValue();
-        _ResistanceEmptyParam.applyDefaultValue();
     }
 
 private:

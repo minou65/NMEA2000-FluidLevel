@@ -19,6 +19,7 @@
   - [Hardware](#hardware)
   - [NMEA 2000](#nmea-2000)
   - [Libraries](#libraries)
+  - [Build and Upload](#build-and-upload)
   - [Configuration](#configuration)
     - [System Configuration](#system-configuration)
     - [NMEA 2000 Settings](#nmea-2000-settings)
@@ -35,7 +36,7 @@
 
 ## Important Hint
 
-Although the term NMEA2000 is used here, the software and device are **not certified NMEA2000 products** and have not passed any official approval process. There is a possibility that the software or hardware does not fully comply with the NMEA2000 specification in all details. If you connect this device to your NMEA2000 network, you do so at your own risk.
+Although this project communicates using NMEA2000, neither the device nor its software is certified or officially approved as an NMEA2000 product. Full compliance with every detail of the NMEA2000 specification is not guaranteed. Connecting this device to an NMEA2000 network is your responsibility and at your own risk.
 
 ## Description
 
@@ -83,8 +84,8 @@ Populate the following components:
 | IC2 | ESP32_D1_MINI | ESP32_D1_MINI | ESP32_D1_MINI |
 | IC3 | MCP2562 | MCP2562SMD | SO-8 |
 | R1 | 270R | R-EU_R0805 | R0805 |
-| X1 |  | AK500/3 | AK500/3 |
-| X2 |  | AK500/2 | AK500/2 |
+| X1 | | AK500/3 | AK500/3 |
+| X2 | | AK500/2 | AK500/2 |
 | X3 | Sender 240-33 Ohm | 22-23-2031 | 22-23-2031 |
 
 Remark: The sender (240-33 Ohm) must be connected to pins X3-2 and X3-3.
@@ -107,30 +108,46 @@ The following PGN is sent by this sensor:
 
 - [NMEA2000](https://github.com/ttlappalainen/NMEA2000)
 - [NMEA2000_esp32](https://github.com/ttlappalainen/NMEA2000_esp32)
-- [AsyncTCP (3.2.6) __"__](https://github.com/mathieucarbou/AsyncTCP)
-- [ESPAsyncWebServer (3.3.12) __*__](https://github.com/mathieucarbou/ESPAsyncWebServer)
+- [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
+- [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer)
 - [EventLogger](https://github.com/minou65/EventLogger)
 - [IotWebConf](https://github.com/minou65/IotWebConf)
-- [IotWebConfAsync (1.0.2) __*__](https://github.com/minou65/IotWebConfAsync)
+- [IotWebConfAsync](https://github.com/minou65/IotWebConfAsync)
 - [IotWebRoot](https://github.com/minou65/IotWebRoot)
+- [Neotimer](https://github.com/jrullan/neotimer)
+- [RebootManager](https://github.com/minou65/RebootManager)
 
-__*__ new version and/or new repo  
-__"__ AsyncTCP fork with additional features
+WiFi, ArduinoOTA, DNSServer and Preferences are provided by the ESP32 Arduino framework.
+The library versions are not pinned in this project; PlatformIO uses the copies available in the configured library directories.
+
+## Build and Upload
+
+Install [PlatformIO](https://platformio.org/install) and make the libraries above available in the directories configured by `lib_extra_dirs` in `platformio.ini`. These paths are relative to the project root: `../../Libs/External`, `../../Libs/Private` and `../../Libs/NMEA`. Adjust them for your environment if necessary.
+
+The configured environment is `wemos_d1_mini32` using the Arduino framework. Select the matching hardware and pins in `src/Config.h`, then run from the project directory:
+
+```sh
+pio run -e wemos_d1_mini32
+pio run -e wemos_d1_mini32 -t upload
+pio device monitor -b 115200
+```
+
+The firmware is written to `.pio/build/wemos_d1_mini32/firmware.bin`. Each successful firmware build increments the build number in `src/version.h`. If the `PLATFORMIO_BIN_DIR` environment variable is set, the post-build script also copies the binary there as `<board>_<project-directory>.bin`; otherwise, it skips the copy.
 
 ## Configuration
 
 After first boot, open `/config` and set the required values.
 
-Fields marked with __*__ are required for first commissioning.
+Fields marked with **\*** are required for first commissioning.
 
 ### System Configuration
 
 | Parameter | Description | Range / Default | Required |
 | --- | --- | --- | --- |
-| Thing name | Device name. Use letters and `_` (for example `fresh_water`). Avoid spaces and dots. | - | __*__ |
-| AP password | Password for later access to the device AP/web UI. | 8..32 chars (recommended: >=12 with mixed classes) | __*__ |
-| WiFi SSID | Name of the WiFi network to connect to. | - | __*__ |
-| WiFi password | Password of the WiFi network (open networks are not supported). | - | __*__ |
+| Thing name | Device name. Use letters and `_` (for example `fresh_water`). Avoid spaces and dots. | - | **\*** |
+| AP password | Password for later access to the device AP/web UI. | 8..32 chars (recommended: >=12 with mixed classes) | **\*** |
+| WiFi SSID | Name of the WiFi network to connect to. | - | **\*** |
+| WiFi password | Password of the WiFi network (open networks are not supported). | - | **\*** |
 | Startup delay (seconds) | Delay before normal operation starts (IotWebConf AP timeout behavior). | default: **30 s** | optional |
 | AP offline mode after (minutes) | Time after startup until AP is disabled. Set `0` to keep WiFi always enabled. | `0..30 min` | optional |
 
@@ -138,7 +155,7 @@ Fields marked with __*__ are required for first commissioning.
 
 | Parameter | Description | Range / Default | Required |
 | --- | --- | --- | --- |
-| Instance | Device instance for PGN 127505. Should be unique for devices sending this PGN. | `1..254` | __*__ |
+| Instance | Device instance for PGN 127505. Should be unique for devices sending this PGN. | `1..254` | **\*** |
 | SID | Sequence identifier used to correlate PGNs sampled at the same time. | `1..255`, default: **255** | optional |
 
 ### Tank
@@ -146,13 +163,14 @@ Fields marked with __*__ are required for first commissioning.
 | Parameter | Description | Range / Default | Required |
 | --- | --- | --- | --- |
 | Fluid type | Select one: Fuel, Water, Gray water, Live well, Oil, Black water, Gasoline fuel. | predefined list | optional |
-| Capacity | Tank volume in liters. | `1..1000 l`, default: **150 l** | __*__ |
+| Capacity | Tank volume in liters. | `1..1000 l`, default: **150 l** | **\*** |
 
 ### Sensor Calibration
 
 This section calibrates the resistive sender used for level calculation.
 
 Calibration options:
+
 1. Removed sender: measure resistance at FULL and EMPTY positions, then enter both values.
 2. Installed sender: observe the values for FULL and EMPTY via the event logger, then enter both values.
 
